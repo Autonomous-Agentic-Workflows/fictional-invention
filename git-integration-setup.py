@@ -18,20 +18,31 @@ import subprocess
 import sys
 from pathlib import Path
 
-BASE = Path(os.environ.get("USERPROFILE", os.environ.get("HOME", ""))) / "OneDrive" / "ConsolidatedDevelopment"
-BACKUP_REPOS = Path(os.environ.get("USERPROFILE", os.environ.get("HOME", ""))) / "Documents" / "JayLang085MR4" / "OneDrive" / "ConsolidatedDevelopment"
+sys.path.insert(0, str(Path(__file__).resolve().parent / "src"))
+
+from vertex_orchestrator import paths
+
+# Roots searched for git repositories: the resolved development bases, plus
+# the historical backup location.
+def _bases():
+    bases = [paths.normalize(b) for b in paths.development_bases()]
+    home = paths.user_home()
+    legacy = home / "Documents" / "JayLang085MR4" / "OneDrive" / "ConsolidatedDevelopment"
+    if not any(paths.normalize(b) == paths.normalize(legacy) for b in bases):
+        bases.append(paths.normalize(legacy))
+    return bases
 
 # Account configurations
 ACCOUNTS = {
     "yajlang": {
         "name": "Conor Gold",
         "email": "admin@208fenceandgate.com",
-        "repos": ["OmniDev", "fictional-invention", "Cline"],
+        "repos": ["OmniDev", "Cline"],
     },
     "conor-ops": {
         "name": "Conor Gomes",
         "email": "admin@208fenceandgate.com",
-        "repos": ["MasterRecovery3", "Numera2", "numera", "JARVIS", "FlowState-Finance", "BizBalance"],
+        "repos": ["MasterRecovery3", "Numera2", "numera", "JARVIS", "FlowState-Finance", "BizBalance", "fictional-invention"],
     },
     "208DevOps": {
         "name": "Conor Gold",
@@ -59,19 +70,23 @@ def run_git(repo_path, *args, check=False):
         return str(e), 1
 
 def find_all_repos():
-    """Find all git repos in both ConsolidatedDevelopment and backup FoundRepos."""
+    """Find all git repos across the resolved development bases."""
     repos = []
-    for base in [BASE, BACKUP_REPOS]:
-        if not base.exists():
+    seen = set()
+    for base in _bases():
+        if not base.is_dir():
             continue
-        for item in sorted(base.iterdir()):
-            if (item / ".git").exists():
-                repos.append(item)
-        # Also check FoundRepos subdirs
+        search_dirs = [base]
         found_repos = base / "FoundRepos"
-        if found_repos.exists():
-            for item in sorted(found_repos.iterdir()):
-                if (item / ".git").exists():
+        if found_repos.is_dir():
+            search_dirs.append(found_repos)
+        for search_dir in search_dirs:
+            for item in sorted(search_dir.iterdir()):
+                key = str(item).lower()
+                if key in seen:
+                    continue
+                if item.is_dir() and (item / ".git").exists():
+                    seen.add(key)
                     repos.append(item)
     return repos
 
@@ -143,8 +158,10 @@ def main():
     print("=" * 75)
     print(f"GIT MULTI-ACCOUNT INTEGRATION — {mode}")
     print("=" * 75)
-    print(f"Base: {BASE}")
-    print(f"Backup: {BACKUP_REPOS}")
+    print(f"Bases:")
+    for base in _bases():
+        marker = "" if base.is_dir() else "  (missing)"
+        print(f"  {base}{marker}")
     print()
 
     # Show account summary

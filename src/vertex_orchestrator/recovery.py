@@ -15,9 +15,11 @@ from __future__ import annotations
 
 import json
 import os
+from datetime import datetime, timezone
 from typing import Any, Optional
 from pathlib import Path
 
+from vertex_orchestrator import paths
 from vertex_orchestrator.config import VertexAIConfig
 from vertex_orchestrator.orchestrator import Orchestrator, TaskType
 
@@ -37,7 +39,7 @@ class RecoveryIntegration:
     ) -> None:
         self.config = config
         self.orchestrator = Orchestrator(config=config)
-        self.recovery_repo = Path(recovery_repo_path)
+        self.recovery_repo = paths.normalize(recovery_repo_path)
         self.backend_url = backend_url
 
     def analyze_seed_paths(self, seed_info: dict) -> dict:
@@ -264,7 +266,8 @@ class RecoveryIntegration:
         into a single report.
         """
         report = {
-            "timestamp": os.environ.get("GOOGLE_CLOUD_PROJECT", "unknown"),
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+            "project_id": os.environ.get("GOOGLE_CLOUD_PROJECT", "unknown"),
             "recovery_repo": str(self.recovery_repo),
             "checks": {},
         }
@@ -272,9 +275,8 @@ class RecoveryIntegration:
         # Check if recovery config exists — try MR3 first, then MR2
         config_path = self.recovery_repo / "config" / "recovery.json"
         if not config_path.exists():
-            home = os.environ.get("USERPROFILE", os.environ.get("HOME", ""))
-            mr2_config = Path(home) / "Documents" / "JayLang085MR4" / "OneDrive" / "ConsolidatedDevelopment" / "FoundRepos" / "MasterRecovery2" / "config" / "recovery.json"
-            if mr2_config.exists():
+            mr2_config = paths.recovery_repo() / "config" / "recovery.json"
+            if mr2_config != config_path and mr2_config.exists():
                 config_path = mr2_config
         if config_path.exists():
             report["checks"]["config_validation"] = self.validate_recovery_config(str(config_path))
@@ -284,10 +286,8 @@ class RecoveryIntegration:
         # Check scanner log — try MasterRecovery2 first (has live data), then MR3
         log_path = self.recovery_repo / "jarvis" / "mega_scanner.log"
         if not log_path.exists():
-            # Try MR2 in FoundRepos
-            home = os.environ.get("USERPROFILE", os.environ.get("HOME", ""))
-            mr2_log = Path(home) / "Documents" / "JayLang085MR4" / "OneDrive" / "ConsolidatedDevelopment" / "FoundRepos" / "MasterRecovery2" / "jarvis" / "mega_scanner.log"
-            if mr2_log.exists():
+            mr2_log = paths.recovery_repo() / "jarvis" / "mega_scanner.log"
+            if mr2_log != log_path and mr2_log.exists():
                 log_path = mr2_log
         if log_path.exists():
             report["checks"]["log_analysis"] = self.analyze_scanner_log(str(log_path))

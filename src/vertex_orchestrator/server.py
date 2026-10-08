@@ -18,6 +18,7 @@ import os
 from http.server import HTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse
 
+from vertex_orchestrator import paths
 from vertex_orchestrator.config import VertexAIConfig
 from vertex_orchestrator.orchestrator import Orchestrator, TaskType
 
@@ -123,20 +124,12 @@ class OrchestratorHandler(BaseHTTPRequestHandler):
             if "system_message" in body:
                 kwargs["system_message"] = body["system_message"]
             if "file_path" in body:
-                # Security: restrict file_path to ConsolidatedDevelopment only
                 file_path = body["file_path"]
-                allowed_base = os.environ.get("ORCHESTRATOR_ALLOWED_BASE", "")
-                if not allowed_base:
-                    # Default to ConsolidatedDevelopment
-                    home = os.environ.get("USERPROFILE", os.environ.get("HOME", ""))
-                    allowed_base = os.path.join(home, "OneDrive", "ConsolidatedDevelopment")
-                # Normalize both paths for comparison
-                norm_file = os.path.normpath(os.path.abspath(file_path))
-                norm_base = os.path.normpath(os.path.abspath(allowed_base))
-                if not norm_file.startswith(norm_base):
+                base = paths.allowed_base()
+                if not paths.is_within(base, file_path):
                     self._send_json(403, {
                         "success": False,
-                        "error": f"file_path must be within {norm_base}"
+                        "error": f"file_path must be within {base}"
                     })
                     return
                 kwargs["file_path"] = file_path
@@ -180,12 +173,7 @@ class OrchestratorHandler(BaseHTTPRequestHandler):
                 self._send_json(401, {"success": False, "error": "Unauthorized"})
                 return
             from vertex_orchestrator.recovery import RecoveryIntegration
-            home = os.environ.get("USERPROFILE", os.environ.get("HOME", ""))
-            # Try MasterRecovery3 first, then MasterRecovery2 in FoundRepos
-            mr3 = os.path.join(home, "OneDrive", "ConsolidatedDevelopment", "MasterRecovery3")
-            mr2 = os.path.join(home, "Documents", "JayLang085MR4", "OneDrive", "ConsolidatedDevelopment", "FoundRepos", "MasterRecovery2")
-            recovery_repo = mr3 if os.path.exists(mr3) else mr2
-            ri = RecoveryIntegration(config=config, recovery_repo_path=recovery_repo)
+            ri = RecoveryIntegration(config=config, recovery_repo_path=str(paths.recovery_repo()))
             report = ri.full_status_report()
             self._send_json(200, {"success": True, "report": report})
 
@@ -194,12 +182,7 @@ class OrchestratorHandler(BaseHTTPRequestHandler):
                 self._send_json(401, {"success": False, "error": "Unauthorized"})
                 return
             from vertex_orchestrator.recovery import RecoveryIntegration
-            home = os.environ.get("USERPROFILE", os.environ.get("HOME", ""))
-            # Try MasterRecovery3 first, then MasterRecovery2 in FoundRepos
-            mr3 = os.path.join(home, "OneDrive", "ConsolidatedDevelopment", "MasterRecovery3")
-            mr2 = os.path.join(home, "Documents", "JayLang085MR4", "OneDrive", "ConsolidatedDevelopment", "FoundRepos", "MasterRecovery2")
-            recovery_repo = mr3 if os.path.exists(mr3) else mr2
-            ri = RecoveryIntegration(config=config, recovery_repo_path=recovery_repo)
+            ri = RecoveryIntegration(config=config, recovery_repo_path=str(paths.recovery_repo()))
             seed_info = body.get("seed_info", {})
             result = ri.analyze_seed_paths(seed_info)
             self._send_json(200, result)
@@ -209,7 +192,7 @@ class OrchestratorHandler(BaseHTTPRequestHandler):
                 self._send_json(401, {"success": False, "error": "Unauthorized"})
                 return
             from vertex_orchestrator.recovery import RecoveryIntegration
-            ri = RecoveryIntegration(config=config, recovery_repo_path=".")
+            ri = RecoveryIntegration(config=config, recovery_repo_path=str(paths.recovery_repo()))
             base_passphrases = body.get("passphrases", [])
             result = ri.generate_passphrase_variants(base_passphrases)
             self._send_json(200, result)
@@ -219,7 +202,7 @@ class OrchestratorHandler(BaseHTTPRequestHandler):
                 self._send_json(401, {"success": False, "error": "Unauthorized"})
                 return
             from vertex_orchestrator.recovery import RecoveryIntegration
-            ri = RecoveryIntegration(config=config, recovery_repo_path=".")
+            ri = RecoveryIntegration(config=config, recovery_repo_path=str(paths.recovery_repo()))
             log_path = body.get("log_path", "")
             result = ri.analyze_scanner_log(log_path)
             self._send_json(200, result)
@@ -234,7 +217,8 @@ def run_server(host: str = "0.0.0.0", port: int = 8000) -> None:
     print(f"Vertex Orchestrator backend running on http://{host}:{port}")
     print(f"  Project: {os.environ.get('GOOGLE_CLOUD_PROJECT', 'NOT SET')}")
     print(f"  Auth: {'ENABLED (ORCHESTRATOR_API_KEY set)' if os.environ.get('ORCHESTRATOR_API_KEY') else 'OPEN (no key set — local dev only)'}")
-    print(f"  File access: restricted to {os.environ.get('ORCHESTRATOR_ALLOWED_BASE', '<ConsolidatedDevelopment>')}")
+    print(f"  File access: restricted to {paths.allowed_base()}")
+    print(f"  Recovery repo: {paths.recovery_repo()}")
     print(f"  Endpoints: /health, /execute, /batch, /providers, /recovery/*")
     print(f"  Press Ctrl+C to stop")
     try:

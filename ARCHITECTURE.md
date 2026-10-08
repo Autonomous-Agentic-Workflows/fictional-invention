@@ -16,7 +16,7 @@ All three talk to Google Vertex AI (gemini-2.5-pro / gemini-2.5-flash in us-cent
 
 - Binds to `0.0.0.0:8000` — all interfaces
 - **Auth**: API key via `ORCHESTRATOR_API_KEY` env var. If set, POST endpoints require `Authorization: Bearer <key>`. If not set, runs open (local dev only).
-- **File access**: `EDIT` task `file_path` restricted to `ConsolidatedDevelopment/` directory. Paths outside get 403.
+- **File access**: `EDIT` task `file_path` confined to `paths.allowed_base()` via `paths.is_within()`, which uses `os.path.commonpath` rather than a string prefix match. Paths outside get 403.
 - CORS: `Access-Control-Allow-Origin: *` (for Android app bridge)
 
 ### Endpoints
@@ -54,7 +54,7 @@ The `recovery.py` module bridges Hermes with MasterRecovery3:
 | Risk | Status |
 |------|--------|
 | No auth on endpoints | **Fixed** — ORCHESTRATOR_API_KEY required |
-| Arbitrary file_path on EDIT | **Fixed** — restricted to ConsolidatedDevelopment |
+| Arbitrary file_path on EDIT | **Fixed** — confined to `paths.allowed_base()` with `commonpath` comparison |
 | CORS wide-open | Intentional — Android app needs cross-origin |
 | Sensitive data to AI | **Mitigated** — recovery.py sanitizes seeds/keys before AI calls |
 
@@ -77,7 +77,7 @@ MasterRecovery2 (DESKTOP-7F4FEDJ, offline from this machine):
 - 6 recovery tracks (A-F) targeting ~$200K+ in BTC, LTC, DOGE, PPC
 - Machines: PC + HP15 Ubuntu (192.168.4.32) + Homebook (192.168.1.3, unreachable)
 
-MasterRecovery3 (cloned to ConsolidatedDevelopment, pushed to AAW):
+MasterRecovery3 (resolved via `paths.recovery_repo()`; set `ORCHESTRATOR_RECOVERY_REPO` to point at it):
 - Autonomous recovery orchestration system
 - mega_scanner.py patched with change address scanning (CHAIN_INT)
 - RECOVERY_FINDINGS.md documents all AI-identified issues
@@ -91,16 +91,19 @@ Autonomous-Agentic-Workflows = GitHub enterprise org holding all recovery + agen
 ## Running the server
 
 ```powershell
-cd C:\Users\jayla\OneDrive\ConsolidatedDevelopment\vertex_orchestrator
+cd C:\Users\jayla\StudioProjects\fictional-invention
 $env:ORCHESTRATOR_API_KEY="***"
 .venv\Scripts\python.exe -m vertex_orchestrator.server
 ```
+
+Startup prints the resolved `File access` and `Recovery repo` paths so the
+active boundaries are always visible.
 
 ## Testing
 
 ```bash
 .venv/Scripts/python.exe -m pytest tests/ -q
-# 31 passed
+# 44 passed
 ```
 
 All three providers confirmed live with Vertex AI:
