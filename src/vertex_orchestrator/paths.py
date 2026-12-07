@@ -66,9 +66,14 @@ def user_home() -> Path:
 
 
 def normalize(path: str | os.PathLike) -> Path:
-    """Fully resolve a path: absolute, symlink-free, and ``..``-collapsed."""
+    """Fully resolve a path: absolute, symlink-free, and ``..``-collapsed.
+
+    Strips a Windows ``\\\\?\\`` extended-length prefix on every platform so
+    that the same logical path compares equal whether or not the prefix is
+    present (including when path strings are normalized under Linux CI).
+    """
     text = os.fspath(path)
-    if os.name == "nt" and text.startswith("\\\\?\\"):
+    if text.startswith("\\\\?\\"):
         stripped = text[4:]
         if stripped.startswith("UNC\\"):
             stripped = "\\\\" + stripped[4:]

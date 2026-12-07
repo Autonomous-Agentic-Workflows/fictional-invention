@@ -6,11 +6,11 @@ This file provides compact, high-signal guidance for future OpenCode sessions wo
 
 | Action | Command |
 |--------|---------|
-| Run all tests (44 tests) | `pytest tests/ -q` |
+| Run all tests (49 tests) | `pytest tests/ -q` |
 | Run tests with Python path set | `python -m pytest tests/ -q` |
 | Start the REST API server | `PYTHONPATH=src python -m vertex_orchestrator.server` |
 | Start server with API key (recommended) | `ORCHESTRATOR_API_KEY="<key>" PYTHONPATH=src python -m vertex_orchestrator.server` |
-| Start server via PowerShell (from repo root) | `cd C:\Users\jayla\StudioProjects\fictional-invention; $env:ORCHESTRATOR_API_KEY="***"; .venv\Scripts\python.exe -m vertex_orchestrator.server` |
+| Start server via PowerShell (from repo root) | `$env:ORCHESTRATOR_API_KEY="***"; .venv\Scripts\python.exe -m vertex_orchestrator.server` |
 
 ## Project structure
 
@@ -65,10 +65,10 @@ Uses `os.path.commonpath`, so sibling directories sharing a name prefix
 
 ## Testing quirks
 
-- 44 tests across 6 files: `test_config.py`, `test_paths.py`, `test_orchestrator.py`, `test_crewai_runner.py`, `test_autogen_runner.py`, `test_aider_runner.py`
+- 49 tests across 6 files: `test_config.py`, `test_paths.py`, `test_orchestrator.py`, `test_crewai_runner.py`, `test_autogen_runner.py`, `test_aider_runner.py`
 - All tests use `backend=lambda` doubles — real runner execution requires installed libraries (crewai, pyautogen, aider-chat) and Vertex AI credentials
 - Tests verify: config validation, task routing, model strings, backend failure handling, batch execution, path resolution and EDIT confinement
-- Run: `pytest tests/ -q` — expects 44 passed
+- Run: `pytest tests/ -q` — expects 49 passed
 
 ## Auth
 
