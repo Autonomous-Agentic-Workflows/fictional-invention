@@ -87,10 +87,14 @@ class TestAllowedBase:
         assert paths.allowed_base().is_dir()
 
     def test_blank_env_override_is_ignored(self, tmp_path, monkeypatch):
-        """An empty ORCHESTRATOR_ALLOWED_BASE should not become the root."""
+        """An empty ORCHESTRATOR_ALLOWED_BASE should behave like unset."""
         monkeypatch.setenv("ORCHESTRATOR_ALLOWED_BASE", "   ")
-        resolved = paths.allowed_base()
-        assert resolved != paths.normalize(".")
+        blank_resolved = paths.allowed_base()
+        monkeypatch.delenv("ORCHESTRATOR_ALLOWED_BASE", raising=False)
+        unset_resolved = paths.allowed_base()
+        assert blank_resolved == unset_resolved
+        assert blank_resolved.is_absolute()
+        assert blank_resolved.is_dir()
 
 
 class TestRecoveryRepo:
