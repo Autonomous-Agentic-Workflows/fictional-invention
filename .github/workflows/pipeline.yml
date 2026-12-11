@@ -10,6 +10,10 @@ on:
     branches: [main, master]
   workflow_dispatch:
 
+concurrency:
+  group: app-pipeline-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 permissions:
   contents: read
   security-events: write
@@ -20,3 +24,4 @@ jobs:
     with:
       environment: production
       language: python
+    timeout-minutes: 30
