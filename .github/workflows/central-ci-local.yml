@@ -1,0 +1,55 @@
+# Local stand-in for Autonomous-Agentic-Workflows/central-actions central-ci@v1.0.1.
+# That reusable workflow lives in a private repo; public callers cannot resolve it
+# ("workflow was not found" / 0 jobs). Pattern from central-actions
+# templates/public-local-ci.yml and docs/public-callers.md (option A).
+name: Central DevOps Pipeline (local)
+
+on:
+  workflow_call:
+    inputs:
+      environment:
+        description: Target environment for the run
+        required: false
+        default: development
+        type: string
+      language:
+        description: CodeQL language to analyze
+        required: false
+        default: python
+        type: string
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  build-and-scan:
+    name: Build and scan (${{ inputs.environment }})
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@60168efe1c415ce0f5521ea06d5c2062adbeed1b # v3.28.17
+        with:
+          languages: ${{ inputs.language }}
+        continue-on-error: true
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install
+        run: pip install -e ".[dev]"
+
+      - name: Test
+        run: pytest tests/ -q
+
+      - name: Perform CodeQL analysis
+        uses: github/codeql-action/analyze@60168efe1c415ce0f5521ea06d5c2062adbeed1b # v3.28.17
+        continue-on-error: true
+
+      - name: Build
+        run: echo "Building for ${{ inputs.environment }}"

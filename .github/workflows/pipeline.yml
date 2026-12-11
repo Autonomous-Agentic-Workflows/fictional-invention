@@ -1,11 +1,7 @@
 name: App Pipeline
 
-# Local CI for this public repo. Public caller repos cannot resolve reusable
-# workflows stored in the private Autonomous-Agentic-Workflows/central-actions
-# repository ("workflow was not found" / 0 jobs at run start); this replaces the
-# old `uses: .../central-actions/.github/workflows/central-ci.yml@v1.0.1`
-# caller. Pattern from central-actions templates/public-local-ci.yml and
-# docs/public-callers.md (option A: in-repo CI for public repos).
+# Public repos cannot call reusable workflows in private Autonomous-Agentic-Workflows/central-actions.
+# This caller delegates to in-repo central-ci-local.yml (central-actions public-callers.md, option A).
 
 on:
   push:
@@ -17,31 +13,11 @@ on:
 permissions:
   contents: read
   security-events: write
+  actions: read
 
 jobs:
-  build-and-scan:
-    name: Build and scan
-    runs-on: ubuntu-24.04
-    steps:
-      - name: Checkout
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-
-      - name: Install
-        run: pip install -e ".[dev]"
-
-      - name: Test
-        run: pytest tests/ -q
-
-      # Optional: enable when this repo has CodeQL / GHAS configured.
-      # - name: Initialize CodeQL
-      #   uses: github/codeql-action/init@60168efe1c415ce0f5521ea06d5c2062adbeed1b # v3.28.17
-      #   with:
-      #     languages: python
-      #
-      # - name: Perform CodeQL analysis
-      #   uses: github/codeql-action/analyze@60168efe1c415ce0f5521ea06d5c2062adbeed1b # v3.28.17
+  call-central-devops:
+    uses: ./.github/workflows/central-ci-local.yml
+    with:
+      environment: production
+      language: python
