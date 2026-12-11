@@ -24,4 +24,3 @@ jobs:
     with:
       environment: production
       language: python
-    timeout-minutes: 30
